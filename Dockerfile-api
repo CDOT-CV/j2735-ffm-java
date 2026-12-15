@@ -20,7 +20,7 @@
 #
 # Build container for Java app
 #
-FROM gradle:9.1.0-jdk25-noble AS builder
+FROM eclipse-temurin:25-jdk-noble AS builder
 USER root
 WORKDIR /home/app
 
@@ -31,12 +31,10 @@ COPY ./j2735-2024-api/settings.gradle   /home/app/j2735-2024-api
 COPY ./j2735-2024-api/gradle            /home/app/j2735-2024-api/gradle
 COPY ./j2735-2024-api/gradlew           /home/app/j2735-2024-api/gradlew
 
-# lib
+# lib (an included build of the api, so it runs on the api's Gradle wrapper)
 COPY ./j2735-2024-ffm-lib/src/main/java     /home/app/j2735-2024-ffm-lib/src/main/java
 COPY ./j2735-2024-ffm-lib/build.gradle      /home/app/j2735-2024-ffm-lib
 COPY ./j2735-2024-ffm-lib/settings.gradle   /home/app/j2735-2024-ffm-lib
-COPY ./j2735-2024-ffm-lib/gradle            /home/app/j2735-2024-ffm-lib/gradle
-COPY ./j2735-2024-ffm-lib/gradlew           /home/app/j2735-2024-ffm-lib/gradlew
 
 RUN chmod +x /home/app/j2735-2024-api/gradlew && cd j2735-2024-api && ./gradlew clean build
 
@@ -49,13 +47,28 @@ RUN chmod +x /home/app/j2735-2024-api/gradlew && cd j2735-2024-api && ./gradlew 
 #
 FROM eclipse-temurin:25-jre-noble
 WORKDIR /home
-USER root
+
+# Patch glibc for CVE-2026-136270 (Trivy: HIGH). The base image ships 2.39-0ubuntu8.12.
+# Only these packages are upgraded, to the newest available build (not pinned, so the build
+# keeps working when Ubuntu or the base image moves on). The build fails if the result is
+# still older than the first fixed version.
+# Remove this once the eclipse-temurin base image ships 2.39-0ubuntu8.13 or later.
+ARG GLIBC_MIN_VERSION=2.39-0ubuntu8.13
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin locales \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libc6)" ge "${GLIBC_MIN_VERSION}" \
+    && rm -rf /var/lib/apt/lists/*
+
+# Unprivileged user to run the app. The jar and native library stay root-owned and read-only.
+RUN useradd --system --no-create-home --shell /usr/sbin/nologin apiservice
 
 ## Copy native library
 COPY ./j2735-2024-ffm-lib/src/test/resources/j2735ffm/libasnapplication.so          /home
 
 # Copy java app
 COPY --from=builder /home/app/j2735-2024-api/build/libs/j2735-2024-api.jar          /home
+
+USER apiservice
 
 #ENTRYPOINT ["tail", "-f", "/dev/null"]
 ENTRYPOINT ["java", "--enable-native-access=ALL-UNNAMED", "-jar", "/home/j2735-2024-api.jar"]

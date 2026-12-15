@@ -24,7 +24,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '9.1.0'
+          gradle-version: '9.9.3'
       - name: Test Library on Windows
         working-directory: j2735-2024-ffm-lib
         run: .\gradlew.bat build test

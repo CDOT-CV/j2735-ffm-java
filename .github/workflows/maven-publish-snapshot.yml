@@ -20,7 +20,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '9.1.0'
+          gradle-version: '9.9.3'
 
       - name: Get Version
         id: get_version

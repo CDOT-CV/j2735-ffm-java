@@ -20,6 +20,10 @@
   * GeneralCodec: use a buffer pool
   * native library: avoid slow pdu lookup for MessageFrame and Ieee1609Dot2Data
   * native library: avoid creating extra output buffer
+* Upgrade the demo API to Spring Boot 4.1, merging in [CDOT-CV/j2735-ffm-java#1](https://github.com/CDOT-CV/j2735-ffm-java/pull/1) (Upgrade to Spring Boot 4).
+* Upgrade Gradle to 9.9.3 and update build dependencies.
+* The API container runs as a non-root user.
+* Patch the API container image for a high-severity glibc vulnerability (CVE-2026-136270).
 
 # v2.0.2
 
