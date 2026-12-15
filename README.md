@@ -556,7 +556,7 @@ The differences in this repository are:
 
 * Only `j2735-2024-ffm-lib` is published.  Its version is set in [j2735-2024-ffm-lib/build.gradle](j2735-2024-ffm-lib/build.gradle).
 * Tags are the version, optionally after a prefix such as `v` or `j2735-ffm-java-`, such as `v3.0.0` for a release and `v3.1.0-SNAPSHOT1` for a snapshot.
-* A version with a suffix other than `-SNAPSHOT`, such as `3.0.0-beta7`, is a release as far as Maven Central is concerned: publish it as a normal GitHub release, not a pre-release, or the snapshot workflow rejects it.
+* A version with a suffix other than `-SNAPSHOT`, such as `3.0.0-beta7`, is a release as far as Maven Central is concerned: publish it as a normal GitHub release, not a pre-release, or the snapshot workflow rejects it.  If it was published as a pre-release by mistake, edit the GitHub release and clear **Set as a pre-release**: the release workflow then publishes it.
 * The workflows pass the groupId and the repository to Gradle as the `publishGroupId` and `publishGithubRepository` properties, which set the groupId and the URLs in the published POM.  Without them, as in local builds, the groupId is `com.neaeraconsulting`.
 * The environments hold the same four secrets as the other repositories, and the shared workflow, [maven-publish.yml](.github/workflows/maven-publish.yml), passes them to JReleaser:
 

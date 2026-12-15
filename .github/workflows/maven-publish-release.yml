@@ -1,8 +1,19 @@
 name: Publish JARs and native libraries to the Maven Central Repository
 on:
   release:
+    # 'published' fires when a release is published, including from a draft.  'released' also fires
+    # when a pre-release is changed to a release, which doesn't fire 'published', so a version
+    # published as a pre-release by mistake can be fixed by editing it into a release
     types:
       - published
+      - released
+
+# Publishing a release directly fires both 'published' and 'released' at the same moment, so
+# keep only the newest run for each tag.  The duplicate is cancelled within seconds, long before
+# the build reaches the upload, or while it waits for release approval
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
