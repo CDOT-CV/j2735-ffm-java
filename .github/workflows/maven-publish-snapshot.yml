@@ -3,16 +3,20 @@
 name: Publish JARs and native libraries to the Maven Central Repository (Snapshots)
 on:
   release:
+    # 'published' rather than 'prereleased': 'published' fires for every release, including pre-releases
+    # published from drafts, which GitHub's docs say 'prereleased' may not. The job filters on the
+    # prerelease flag instead, mirroring the release workflow.
     types:
-      - prereleased
+      - published
 
 permissions:
   contents: read
 
 jobs:
   publish:
-    # Only publish from forks that opt in with the MAVEN_CENTRAL_PUBLISH repository variable
-    if: ${{ vars.MAVEN_CENTRAL_PUBLISH == 'true' }}
+    # Only publish from forks that opt in with the MAVEN_CENTRAL_PUBLISH repository variable, and only on
+    # pre-releases (see the release workflow for actual releases)
+    if: ${{ vars.MAVEN_CENTRAL_PUBLISH == 'true' && github.event.release.prerelease }}
     # The steps are in maven-publish.yml, which runs in the maven-central-snapshot environment
     uses: ./.github/workflows/maven-publish.yml
     with:
