@@ -1,0 +1,227 @@
+# Shared steps for publishing the JAR and native libraries to Maven Central with Gradle and
+# JReleaser.  Called by maven-publish-release.yml for releases and by maven-publish-snapshot.yml for
+# snapshots, which have the triggers and the MAVEN_CENTRAL_PUBLISH check
+name: Publish JARs and native libraries to the Maven Central Repository (shared)
+on:
+  workflow_call:
+    inputs:
+      snapshot:
+        description: Publish a snapshot to the Central Portal snapshot repository instead of a release
+        type: boolean
+        required: true
+
+jobs:
+  publish:
+    # Waits for approval if the environment requires reviewers.  Snapshots use a separate
+    # environment from releases so they can publish without approval or with a different
+    # approval list.  The job reads the publishing secrets from this environment, but only
+    # because the callers pass them with secrets: inherit; secrets that aren't passed are empty
+    environment: ${{ case(inputs.snapshot, 'maven-central-snapshot', 'maven-central-release') }}
+    # Snapshot runs all publish the same -SNAPSHOT version, so run them one at a time in the
+    # order they start, and their uploads can't mix.  GitHub keeps only the newest waiting run in
+    # a group, which is fine for snapshots.  Each release gets its own group so none is cancelled
+    concurrency:
+      group: maven-central-${{ case(inputs.snapshot, 'snapshot', github.event.release.tag_name) }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: j2735-2024-ffm-lib
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Resolve publish coordinates
+        id: coords
+        # groupId defaults to io.github.<owner> (lowercased); set the MAVEN_GROUP_ID repository variable to override
+        env:
+          MAVEN_GROUP_ID: ${{ vars.MAVEN_GROUP_ID }}
+        run: |
+          owner=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          group_id="${MAVEN_GROUP_ID:-io.github.$owner}"
+          echo "Publishing with groupId ${group_id} from ${GITHUB_REPOSITORY}"
+          echo "group_id=${group_id}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      # Caches Gradle's downloads.  The build runs with the Gradle wrapper
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Get version
+        id: get_version
+        run: |
+          chmod +x gradlew
+          version=$(./gradlew -q getVersion)
+          echo "Version is ${version}"
+          echo "VERSION=${version}" >> "$GITHUB_OUTPUT"
+
+      # A release's version must not end with -SNAPSHOT and a snapshot's must.  The check is
+      # case-sensitive, like JReleaser's snapshot pattern, which picks the deployer, and the
+      # ${VERSION%-SNAPSHOT} in the snapshot tag check, so it is done in bash rather than with
+      # endsWith(), which ignores case.  A version ending in another case, such as
+      # '3.1.0-snapshot', is rejected for both: JReleaser would deploy it as a release
+      - name: Verify Version
+        env:
+          SNAPSHOT: ${{ inputs.snapshot }}
+          VERSION: ${{ steps.get_version.outputs.VERSION }}
+        run: |
+          if [[ "$VERSION" != *-SNAPSHOT && "${VERSION,,}" == *-snapshot ]]; then
+            echo "::error::Version '$VERSION' ends with '${VERSION: -9}': use upper case -SNAPSHOT for a snapshot"
+            exit 1
+          fi
+          if [ "$SNAPSHOT" = "true" ]; then
+            if [[ "$VERSION" != *-SNAPSHOT ]]; then
+              echo "::error::Version '$VERSION' does not end with -SNAPSHOT"
+              exit 1
+            fi
+          elif [[ "$VERSION" == *-SNAPSHOT ]]; then
+            echo "::error::Version '$VERSION' must not end with -SNAPSHOT for a release"
+            exit 1
+          fi
+
+      # Verify the release tag is the version, optionally after a prefix such as 'j2735-ffm-java-'
+      # or 'v'.  The prefix can't end in a digit or '.', so tag 'v13.0.0' doesn't match version
+      # '3.0.0'.
+      - name: Verify Tag Matches Version
+        if: ${{ !inputs.snapshot }}
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ steps.get_version.outputs.VERSION }}
+        run: |
+          prefix="${TAG%"$VERSION"}"
+          if [ "$prefix" = "$TAG" ]; then
+            echo "::error::Release tag '$TAG' does not end with version '$VERSION'"
+            exit 1
+          fi
+          case "$prefix" in
+            "" | *[!0-9.]) ;;
+            *)
+              echo "::error::Release tag '$TAG' does not match version '$VERSION'" \
+                "(the version must follow a non-numeric prefix such as 'j2735-ffm-java-' or 'v')"
+              exit 1
+              ;;
+          esac
+
+      # Verify a snapshot tag is the version, optionally after a prefix such as 'j2735-ffm-java-'
+      # or 'v', and ends with -SNAPSHOT or a numbered -SNAPSHOT<n>.  Tags can't be reused but
+      # snapshots can be republished, so 'v3.1.0-SNAPSHOT1', 'v3.1.0-SNAPSHOT2', ... all publish
+      # version '3.1.0-SNAPSHOT'.  The suffix is required so that 'v3.1.0' stays free for the
+      # release.  The prefix can't end in a digit or '.', so tag 'v13.1.0-SNAPSHOT1' doesn't match
+      # version '3.1.0-SNAPSHOT'.
+      - name: Verify Snapshot Tag Matches Version
+        if: ${{ inputs.snapshot }}
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ steps.get_version.outputs.VERSION }}
+        run: |
+          version="${VERSION%-SNAPSHOT}"
+          if [[ "$TAG" =~ ^(.*)-SNAPSHOT[0-9]*$ ]]; then
+            tag="${BASH_REMATCH[1]}"
+          else
+            echo "::error::Pre-release tag '$TAG' must end with -SNAPSHOT or -SNAPSHOT<n>," \
+              "such as '${version}-SNAPSHOT1', so the tag without it stays free for the release"
+            exit 1
+          fi
+          prefix="${tag%"$version"}"
+          if [ "$prefix" = "$tag" ]; then
+            echo "::error::Pre-release tag '$TAG' does not match version '$VERSION'"
+            exit 1
+          fi
+          case "$prefix" in
+            "" | *[!0-9.]) ;;
+            *)
+              echo "::error::Pre-release tag '$TAG' does not match version '$VERSION'" \
+                "(the version must follow a non-numeric prefix such as 'j2735-ffm-java-' or 'v')"
+              exit 1
+              ;;
+          esac
+
+      # publish and jreleaserDeploy don't depend on the tests, and ci.yml runs on branch pushes and
+      # pull requests, not on the commit a release tags, so build and test it here before anything
+      # is signed or uploaded.  The same command as ci.yml's library job
+      - name: Build and test
+        run: ./gradlew build
+
+      # JReleaser's in-memory signing needs the public key as well as the private key, to verify
+      # each signature it makes.  The environments store only the private key, as the other
+      # repositories set up by gh maven-central do, so export the public key from it.  Importing a
+      # passphrase-protected private key doesn't need the passphrase.  The public key isn't secret
+      - name: Derive signing public key
+        env:
+          GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
+        run: |
+          if [ -z "$GPG_SIGNING_KEY" ]; then
+            echo "::error::The GPG_SIGNING_KEY secret is empty; set it up in the environment with gh maven-central setup --secrets"
+            exit 1
+          fi
+          export GNUPGHOME="$(mktemp -d)"
+          trap 'gpgconf --kill gpg-agent; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s\n' "$GPG_SIGNING_KEY" | gpg --batch --import
+          public_key=$(gpg --batch --armor --export)
+          if [ -z "$public_key" ]; then
+            echo "::error::Couldn't export a public key from GPG_SIGNING_KEY"
+            exit 1
+          fi
+          delimiter="EOF_$(openssl rand -hex 8)"
+          {
+            echo "JRELEASER_GPG_PUBLIC_KEY<<${delimiter}"
+            echo "$public_key"
+            echo "${delimiter}"
+          } >> "$GITHUB_ENV"
+
+      # publish stages the artifacts in build/staging-deploy, then JReleaser signs them and uploads
+      # them.  JReleaser picks its deployer from the version: the Central Portal publisher
+      # API for a release, or the Central Portal snapshot repository for a -SNAPSHOT version.  Both
+      # use the same Central Portal token.  The ORG_GRADLE_PROJECT_ variables set the
+      # publishGroupId and publishGithubRepository properties in build.gradle
+      - name: Publish to Maven Central
+        run: |
+          ./gradlew jreleaserConfig
+          ./gradlew publish
+          ./gradlew jreleaserDeploy
+        env:
+          ORG_GRADLE_PROJECT_publishGroupId: ${{ steps.coords.outputs.group_id }}
+          ORG_GRADLE_PROJECT_publishGithubRepository: ${{ github.repository }}
+          JRELEASER_GPG_SECRET_KEY: ${{ secrets.GPG_SIGNING_KEY }}
+          JRELEASER_GPG_PASSPHRASE: ${{ secrets.GPG_SIGNING_KEY_PASSWORD }}
+          JRELEASER_MAVENCENTRAL_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          JRELEASER_MAVENCENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          JRELEASER_NEXUS2_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          JRELEASER_NEXUS2_TOKEN: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          # Release to Maven Central only, not to GitHub (skipRelease in build.gradle), but
+          # JReleaser still requires a token
+          JRELEASER_GITHUB_TOKEN: 'dummy-github-token-dont-release-to-github'
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ case(inputs.snapshot, 'snapshot', 'release') }}
+          path: j2735-2024-ffm-lib/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload Gradle problems report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-problems-report-${{ case(inputs.snapshot, 'snapshot', 'release') }}
+          path: j2735-2024-ffm-lib/build/reports/problems/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # JReleaser's log, resolved configuration and the deployed files
+      - name: Upload JReleaser output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jreleaser-output-${{ case(inputs.snapshot, 'snapshot', 'release') }}
+          path: j2735-2024-ffm-lib/build/jreleaser/
+          if-no-files-found: ignore
+          retention-days: 14

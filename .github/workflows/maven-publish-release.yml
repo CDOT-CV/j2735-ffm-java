@@ -1,75 +1,32 @@
-# Publish a release when a GitHub release is created
 name: Publish JARs and native libraries to the Maven Central Repository
 on:
   release:
-    types: [ created ]
+    # 'published' fires when a release is published, including from a draft.  'released' also fires
+    # when a pre-release is changed to a release, which doesn't fire 'published', so a version
+    # published as a pre-release by mistake can be fixed by editing it into a release
+    types:
+      - published
+      - released
+
+# Publishing a release directly fires both 'published' and 'released' at the same moment, so
+# keep only the newest run for each tag.  The duplicate is cancelled within seconds, long before
+# the build reaches the upload, or while it waits for release approval
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   publish:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v5
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          java-version: '25'
-          distribution: 'temurin'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
-        with:
-          gradle-version: '9.9.3'
-
-      - name: Get Version
-        id: get_version
-        run: |
-          chmod +x gradlew
-          LIB_VERSION="$(./gradlew -q getVersion)"
-          echo "LIB_VERSION=$LIB_VERSION" >> "$GITHUB_OUTPUT"
-          if [[ "$LIB_VERSION" == *-SNAPSHOT ]]; then
-            echo "IS_SNAPSHOT=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "IS_SNAPSHOT=false" >> "$GITHUB_OUTPUT"
-          fi
-        working-directory: j2735-2024-ffm-lib
-
-
-      - name: Echo Version
-        run: |
-          echo "LIB_VERSION ${{ steps.get_version.outputs.LIB_VERSION }}"
-          echo "IS_SNAPSHOT: ${{ steps.get_version.outputs.IS_SNAPSHOT }}"
-
-      - name: Publish Release to Maven Central
-        if: ${{ steps.get_version.outputs.IS_SNAPSHOT == 'false' }}
-        run: |
-          chmod +x gradlew
-          ./gradlew jreleaserConfig
-          ./gradlew publish
-          ./gradlew jreleaserDeploy
-        working-directory: j2735-2024-ffm-lib
-        env:
-          JRELEASER_GPG_PUBLIC_KEY: ${{ secrets.JRELEASER_GPG_PUBLIC_KEY }}
-          JRELEASER_GPG_SECRET_KEY: ${{ secrets.JRELEASER_GPG_SECRET_KEY }}
-          JRELEASER_GPG_PASSPHRASE: ${{ secrets.JRELEASER_GPG_PASSPHRASE }}
-          JRELEASER_MAVENCENTRAL_USERNAME: ${{ secrets.JRELEASER_MAVENCENTRAL_USERNAME }}
-          JRELEASER_MAVENCENTRAL_TOKEN: ${{ secrets.JRELEASER_MAVENCENTRAL_TOKEN }}
-          JRELEASER_GITHUB_TOKEN: 'dummy-github-token-dont-release-to-github'
-
-      - name: Upload Gradle problems report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: gradle-problems-report
-          path: j2735-2024-ffm-lib/build/reports/problems/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload JReleaser output
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: jreleaser-output
-          path: j2735-2024-ffm-lib/build/jreleaser/
-          if-no-files-found: ignore
-          retention-days: 14
+    # Only publish from forks that opt in with the MAVEN_CENTRAL_PUBLISH repository variable, and only on
+    # actual releases, not pre-releases (see the snapshot workflow for pre-releases)
+    if: ${{ vars.MAVEN_CENTRAL_PUBLISH == 'true' && !github.event.release.prerelease }}
+    # The steps are in maven-publish.yml, which runs in the maven-central-release environment
+    uses: ./.github/workflows/maven-publish.yml
+    with:
+      snapshot: false
+    # The called workflow only sees secrets the caller passes, including the secrets of the
+    # environment it runs in
+    secrets: inherit

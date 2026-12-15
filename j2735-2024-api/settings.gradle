@@ -1,3 +1,9 @@
 rootProject.name = 'j2735-2024-api'
 
-includeBuild('../j2735-2024-ffm-lib')
+// Use the library from source.  The substitution doesn't depend on the library's groupId, which
+// can be changed with the publishGroupId property (see j2735-2024-ffm-lib/build.gradle).
+includeBuild('../j2735-2024-ffm-lib') {
+    dependencySubstitution {
+        substitute module('com.neaeraconsulting:j2735-2024-ffm-lib') using project(':')
+    }
+}

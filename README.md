@@ -13,7 +13,19 @@ It enables converting between these ASN.1 encodings:
 
 ## Using the Library
 
-The library is available in Maven Central.  The repository includes both the Java JAR and native libraries for Linux (x86_64 and aarch64) and Windows (x86_64).  Consuming the native libraries from Maven Central requires some extra configuration for clients.  To use the library from a Gradle project, add a `configurations` section to `build.gradle`:
+The library is available in Maven Central.  The repository includes both the Java JAR and native libraries for Linux (x86_64 and aarch64) and Windows (x86_64).  Consuming the native libraries from Maven Central requires some extra configuration for clients.
+
+Each organization that maintains a copy of this repository can publish under its own groupId.  The Neaera Consulting repository is the original, USDOT's is a fork of it, and CDOT's is a fork of USDOT's.  The badges show the latest version each publisher has released and the latest snapshot; a badge shows "not found" until that publisher has published one.
+
+| Publisher | groupId | Release | Snapshot |
+|-----------|---------|---------|----------|
+| [Neaera Consulting](https://github.com/neaeraconsulting/j2735-ffm-java) | `com.neaeraconsulting` | [![Maven Central](https://img.shields.io/maven-central/v/com.neaeraconsulting/j2735-2024-ffm-lib?label=release)](https://central.sonatype.com/artifact/com.neaeraconsulting/j2735-2024-ffm-lib) | ![Snapshot](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fcom%2Fneaeraconsulting%2Fj2735-2024-ffm-lib%2Fmaven-metadata.xml&label=snapshot) |
+| [USDOT JPO ODE](https://github.com/usdot-jpo-ode/j2735-ffm-java) | `io.github.usdot-jpo-ode` | [![Maven Central](https://img.shields.io/maven-central/v/io.github.usdot-jpo-ode/j2735-2024-ffm-lib?label=release)](https://central.sonatype.com/artifact/io.github.usdot-jpo-ode/j2735-2024-ffm-lib) | ![Snapshot](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fio%2Fgithub%2Fusdot-jpo-ode%2Fj2735-2024-ffm-lib%2Fmaven-metadata.xml&label=snapshot) |
+| [CDOT](https://github.com/CDOT-CV/j2735-ffm-java) | `io.github.cdot-cv` | [![Maven Central](https://img.shields.io/maven-central/v/io.github.cdot-cv/j2735-2024-ffm-lib?label=release)](https://central.sonatype.com/artifact/io.github.cdot-cv/j2735-2024-ffm-lib) | ![Snapshot](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fio%2Fgithub%2Fcdot-cv%2Fj2735-2024-ffm-lib%2Fmaven-metadata.xml&label=snapshot) |
+
+The examples below use `com.neaeraconsulting`; substitute the groupId of the publisher you want.  When built from source, the library uses the groupId `com.neaeraconsulting` regardless of which fork the source comes from.
+
+To use the library from a Gradle project, add a `configurations` section to `build.gradle`:
 
 ```groovy
 configurations {
@@ -531,6 +543,55 @@ The `convert-v2x` CLI has black-box tests in [test/cli](test/cli) that pipe the 
 ```bash
 cmake . && cmake --build . && ctest --output-on-failure
 ```
+
+## Publishing to Maven Central
+
+The `Publish JARs and native libraries to the Maven Central Repository` workflows follow the same design as the jpo-ode's, with the same tags, version scheme and GitHub settings, but build with Gradle and publish with [JReleaser](https://jreleaser.org/) instead of Maven.  The jpo-ode README's [Publishing to Maven Central](https://github.com/CDOT-CV/jpo-ode/blob/develop/README.md#publishing-to-maven-central) describes them, and its subsections cover [version numbers](https://github.com/CDOT-CV/jpo-ode/blob/develop/README.md#version-numbers), [variables and secrets](https://github.com/CDOT-CV/jpo-ode/blob/develop/README.md#variables-and-secrets) and [release approvals](https://github.com/CDOT-CV/jpo-ode/blob/develop/README.md#release-approvals).  In short:
+
+* Publishing a GitHub release publishes that version to Maven Central from the `maven-central-release` environment.  The version must not end with `-SNAPSHOT`.
+* Publishing a GitHub pre-release publishes a snapshot from the `maven-central-snapshot` environment.  The version must end with `-SNAPSHOT`, and the tag with `-SNAPSHOT` or `-SNAPSHOT<n>`.
+* Both workflows run only when the `MAVEN_CENTRAL_PUBLISH` repository variable is `true`, and publish under the groupId in the `MAVEN_GROUP_ID` repository variable, or `io.github.<owner>` (lowercase) when it isn't set.
+
+The differences in this repository are:
+
+* Only `j2735-2024-ffm-lib` is published.  Its version is set in [j2735-2024-ffm-lib/build.gradle](j2735-2024-ffm-lib/build.gradle).
+* Tags are the version, optionally after a prefix such as `v` or `j2735-ffm-java-`, such as `v3.0.0` for a release and `v3.1.0-SNAPSHOT1` for a snapshot.
+* A version with a suffix other than `-SNAPSHOT`, such as `3.0.0-beta7`, is a release as far as Maven Central is concerned: publish it as a normal GitHub release, not a pre-release, or the snapshot workflow rejects it.  If it was published as a pre-release by mistake, edit the GitHub release and clear **Set as a pre-release**: the release workflow then publishes it.
+* The workflows pass the groupId and the repository to Gradle as the `publishGroupId` and `publishGithubRepository` properties, which set the groupId and the URLs in the published POM.  Without them, as in local builds, the groupId is `com.neaeraconsulting`.
+* The environments hold the same four secrets as the other repositories, and the shared workflow, [maven-publish.yml](.github/workflows/maven-publish.yml), passes them to JReleaser:
+
+  | Secret | JReleaser environment variable |
+  |--------|--------------------------------|
+  | `GPG_SIGNING_KEY` | `JRELEASER_GPG_SECRET_KEY` |
+  | `GPG_SIGNING_KEY_PASSWORD` | `JRELEASER_GPG_PASSPHRASE` |
+  | `CENTRAL_TOKEN_USERNAME` | `JRELEASER_MAVENCENTRAL_USERNAME` (releases), `JRELEASER_NEXUS2_USERNAME` (snapshots) |
+  | `CENTRAL_TOKEN_PASSWORD` | `JRELEASER_MAVENCENTRAL_TOKEN` (releases), `JRELEASER_NEXUS2_TOKEN` (snapshots) |
+
+  JReleaser also needs the public key, `JRELEASER_GPG_PUBLIC_KEY`, to verify its signatures.  The workflow exports it from `GPG_SIGNING_KEY`, so it isn't stored as a secret.
+* Store the four secrets only in the environments, not as repository or organization secrets.  The callers pass all secrets to the publish job with `secrets: inherit`, which is how the job receives the environment's secrets, but it also means a repository or organization secret is used when the environment doesn't define one.  Repository and organization secrets can also be read by other workflows without approval.
+
+### Setting up a repository
+
+The [gh-maven-central](https://github.com/neaeraconsulting/gh-maven-central) GitHub CLI extension creates the environments, generates the signing key, uploads its public key to a keyserver, and stores the secrets and variables.  First verify the groupId's namespace and generate a user token in the [Central Portal](https://central.sonatype.com/), as its README describes, then:
+
+```bash
+gh extension install neaeraconsulting/gh-maven-central
+
+# Preview the changes, then run the same command without --dry-run
+gh maven-central setup -R OWNER/j2735-ffm-java \
+  --env maven-central-release --env maven-central-snapshot \
+  --secrets --publish true --dry-run
+
+# Optionally, require approval for releases
+gh maven-central reviewers -R OWNER/j2735-ffm-java --env maven-central-release --set LOGIN
+
+# Check the result
+gh maven-central status -R OWNER/j2735-ffm-java
+```
+
+Add `--group-id GROUP` to `setup` to publish under a groupId other than `io.github.<owner>`, such as `--group-id com.neaeraconsulting` for the Neaera Consulting repository.
+
+To check the setup, publish a snapshot: set the version in `j2735-2024-ffm-lib/build.gradle` to a `-SNAPSHOT` version, such as `3.1.0-SNAPSHOT`, and publish a GitHub pre-release tagged `v3.1.0-SNAPSHOT1` from that commit.
 
 ## Demo API and Test Scripts
 

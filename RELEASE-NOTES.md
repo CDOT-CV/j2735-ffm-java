@@ -5,6 +5,8 @@
 * Java 25 is now the minimum supported build and runtime version.
 * Adds dockerfiles to be able to automatically build the Windows dll, and generate correct jextract wrapper code for Windows.
 * Adds publishing to Maven Central.
+  * Releases are published from GitHub releases and snapshots from GitHub pre-releases, using the `maven-central-release` and `maven-central-snapshot` environments.
+  * Publishing is enabled per repository with the `MAVEN_CENTRAL_PUBLISH` variable, and the groupId is set with the `MAVEN_GROUP_ID` variable, defaulting to `io.github.<owner>`.
 * Adds support for OER (Octet Encoding Rules).
 * Adds support for JER (JSON Encoding Rules).
 * Adds `GeneralCodec` and `Ieee1609Dot2DataCodec` classes.

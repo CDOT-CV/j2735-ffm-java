@@ -8,8 +8,16 @@ plugins {
     id "jacoco"
 }
 
-group = 'com.neaeraconsulting'
-version = '3.0.0-beta6'
+// The groupId and the GitHub repository in the published POM can be overridden with the
+// publishGroupId and publishGithubRepository Gradle properties, such as with
+// -PpublishGroupId=... or the ORG_GRADLE_PROJECT_publishGroupId environment variable.  The publish
+// workflows set them from the MAVEN_GROUP_ID repository variable (default io.github.<owner>) and
+// the repository being published from.
+group = providers.gradleProperty('publishGroupId').getOrElse('com.neaeraconsulting')
+version = '3.0.0-beta7-SNAPSHOT'
+
+def githubRepository = providers.gradleProperty('publishGithubRepository').getOrElse('neaeraconsulting/j2735-ffm-java')
+def githubRepositoryUrl = "https://github.com/${githubRepository}"
 
 
 repositories {
@@ -43,11 +51,9 @@ publishing {
                 classifier = 'linux-x86_64'
                 extension = 'so'
             }
-            if (file(linuxArm64ArtifactPath).exists()) {
-                artifact(linuxArm64ArtifactPath) {
-                    classifier = 'linux-aarch64'
-                    extension = 'so'
-                }
+            artifact(linuxArm64ArtifactPath) {
+                classifier = 'linux-aarch64'
+                extension = 'so'
             }
             artifact(windowsArtifactPath) {
                 classifier = 'windows-x86_64'
@@ -56,7 +62,7 @@ publishing {
             pom {
                 name = project.name
                 description = 'J2735 codec in C with Java interface via the Java Foreign Function and Memory API'
-                url = 'https://github.com/neaeraconsulting/j2735-ffm-java'
+                url = githubRepositoryUrl
                 inceptionYear = '2025'
                 licenses {
                     license {
@@ -87,9 +93,9 @@ publishing {
                     }
                 }
                 scm {
-                    connection = 'scm:git:https://github.com/neaeraconsulting/j2735-ffm-java'
-                    developerConnection = 'scm:git:https://github.com/neaeraconsulting/j2735-ffm-java'
-                    url = 'https://github.com/neaeraconsulting/j2735-ffm-java'
+                    connection = "scm:git:${githubRepositoryUrl}"
+                    developerConnection = "scm:git:${githubRepositoryUrl}"
+                    url = githubRepositoryUrl
                 }
             }
         }
