@@ -13,7 +13,7 @@
 * Adds support for JER (JSON Encoding Rules). ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
 * Adds `GeneralCodec` and `Ieee1609Dot2DataCodec` classes. ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
 * Adds batch convert methods ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
-* Uses asn1_codec submodule to version with 1609.2, Windows, and JER support. ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
+* Uses asn1_codec submodule version with 1609.2, Windows, and JER support. ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
 * Fix XER/JER decoding of 64-bit INTEGER values (such as IEEE 1609.2 Time64 generationTime) on Windows, where C `long` is 32 bits. ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
 * Adds native cli tools in ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10)):
   * Linux lib/convert-v2x
