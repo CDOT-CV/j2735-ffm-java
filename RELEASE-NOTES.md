@@ -4,7 +4,7 @@
 * Regenerate the Foreign Function and Memory API bindings with the JDK 25 version of jextract. ([#11](https://github.com/neaeraconsulting/j2735-ffm-java/pull/11))
 * Java 25 is now the minimum supported build and runtime version. ([#11](https://github.com/neaeraconsulting/j2735-ffm-java/pull/11))
 * Adds dockerfiles to be able to automatically build the Windows dll, and generate correct jextract wrapper code for Windows. ([#12](https://github.com/neaeraconsulting/j2735-ffm-java/pull/12))
-* Adds publishing to Maven Central under the groupId `com.neaeraconsulting`, including the native libraries, replacing GitHub Packages. ([#9](https://github.com/neaeraconsulting/j2735-ffm-java/pull/9))
+* Adds publishing to Maven Central. ([#9](https://github.com/neaeraconsulting/j2735-ffm-java/pull/9))
   * Releases are published from GitHub releases and snapshots from GitHub pre-releases, using the `maven-central-release` and `maven-central-snapshot` environments. ([#24](https://github.com/neaeraconsulting/j2735-ffm-java/pull/24))
   * Publishing is enabled per repository with the `MAVEN_CENTRAL_PUBLISH` variable, and the groupId is set with the `MAVEN_GROUP_ID` variable, defaulting to `io.github.<owner>`. ([#24](https://github.com/neaeraconsulting/j2735-ffm-java/pull/24))
 * Adds Linux ARM64 (aarch64) support, including the native library, the `convert-v2x-arm64` CLI and CI tests. ([#13](https://github.com/neaeraconsulting/j2735-ffm-java/pull/13))
@@ -15,7 +15,7 @@
 * Adds batch convert methods ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
 * Uses asn1_codec submodule to version with 1609.2, Windows, and JER support. ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
 * Fix XER/JER decoding of 64-bit INTEGER values (such as IEEE 1609.2 Time64 generationTime) on Windows, where C `long` is 32 bits. ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
-* Adds native cli tools ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10)):
+* Adds native cli tools in ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10)):
   * Linux lib/convert-v2x
   * windows lib/convert-v2x.exe
 * Critical bug fix ([#19](https://github.com/neaeraconsulting/j2735-ffm-java/pull/19), [#20](https://github.com/neaeraconsulting/j2735-ffm-java/pull/20)):
