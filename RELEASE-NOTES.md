@@ -26,6 +26,8 @@
 * Upgrade Gradle to 9.9.3 and update build dependencies.
 * The API container runs as a non-root user.
 * Patch the API container image for a high-severity glibc vulnerability (CVE-2026-136270).
+* CI builds the Docker build images (Linux x64, Linux arm64, Windows x64) and the API image on pull requests that change them and before publishing, and checks that the checked-in native binaries and jextract bindings are identical to the build output.
+* The Windows DLL and `convert-v2x.exe` builds are reproducible: they no longer embed the link time.
 
 # v2.0.2
 

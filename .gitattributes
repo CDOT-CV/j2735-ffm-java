@@ -10,3 +10,9 @@
 # Binary files should be left untouched
 *.jar           binary
 
+# Native libraries and executables, compared byte for byte with the Docker builds in CI
+*.so            binary
+*.dll           binary
+*.exe           binary
+j2735-2024-ffm-lib/lib/convert-v2x* binary
+

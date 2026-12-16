@@ -11,7 +11,19 @@ on:
         required: true
 
 jobs:
+  # Check that the checked-in native binaries and bindings match what the Docker build images
+  # build, and that the API image works, before publishing.  The environment's approval is only
+  # requested once these pass
+  verify-build-images:
+    uses: ./.github/workflows/docker-build-images.yml
+
+  verify-api-image:
+    uses: ./.github/workflows/docker-api-image.yml
+
   publish:
+    needs:
+      - verify-build-images
+      - verify-api-image
     # Waits for approval if the environment requires reviewers.  Snapshots use a separate
     # environment from releases so they can publish without approval or with a different
     # approval list.  The job reads the publishing secrets from this environment, but only

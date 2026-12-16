@@ -1,0 +1,155 @@
+# Builds the Docker build images (Dockerfile-build for Linux x64 and arm64, and
+# Dockerfile-build-windows) and checks that the native libraries, convert-v2x CLIs and jextract
+# bindings checked in to j2735-2024-ffm-lib are identical to what the images build (the builds are
+# reproducible).  The binaries are still built locally and checked in; this only verifies them.  Building an image also runs the
+# convert-v2x CLI tests (ctest), so a failing CLI test fails the build.
+#
+# Runs on pull requests that change the native code or its build, before every Maven Central
+# publish (called by maven-publish.yml), and on demand.
+name: Verify the native build images
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+    paths:
+      - 'src/**'
+      - 'test/**'
+      - 'CMakeLists.txt'
+      - 'Dockerfile-build'
+      - 'Dockerfile-build-windows'
+      - 'docker-compose-build*.yml'
+      - 'scripts/run-jextract.*'
+      - 'scripts/copy-native-build.sh'
+      # The line endings the files are checked out with, which the byte-for-byte comparison depends on
+      - '.gitattributes'
+      # The submodule pointer: the C files come from asn1_codec's 2024.tar.gz
+      - 'asn1_codec'
+      - 'j2735-2024-ffm-lib/lib/**'
+      - 'j2735-2024-ffm-lib/src/test/resources/j2735ffm/*.so'
+      - 'j2735-2024-ffm-lib/src/test/resources/j2735ffm/*.dll'
+      - 'j2735-2024-ffm-lib/src/main/java/generated/**'
+      - '.github/workflows/docker-build-images.yml'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            compose-file: docker-compose-build.yml
+            service: build-container
+            bindings-dir: generated-jextract
+          # Native arm64 runner, so no QEMU emulation
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            compose-file: docker-compose-build-arm64.yml
+            service: build-container-arm64
+            bindings-dir: generated-jextract-arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      COMPOSE_FILE: ${{ matrix.compose-file }}
+      SERVICE: ${{ matrix.service }}
+      PLATFORM: linux-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      # The optional JEXTRACT_BASE_URL repository variable replaces the jextract download folder,
+      # for when download.java.net no longer has the pinned build (see the README)
+      - name: Build the image
+        env:
+          JEXTRACT_BASE_URL: ${{ vars.JEXTRACT_BASE_URL }}
+        run: |
+          build_args=()
+          if [ -n "$JEXTRACT_BASE_URL" ]; then
+            build_args+=(--build-arg "JEXTRACT_BASE_URL=$JEXTRACT_BASE_URL")
+          fi
+          docker compose -f "$COMPOSE_FILE" build "${build_args[@]}"
+
+      # Runs the image's own export script with the Compose file's mounts.  KEEP_ALIVE=false makes
+      # it exit after copying the binaries to ./lib and the bindings to ./generated-jextract (x64)
+      # or ./generated-jextract-arm64
+      - name: Export the binaries and bindings
+        run: |
+          mkdir -p lib
+          docker compose -f "$COMPOSE_FILE" run --rm -e KEEP_ALIVE=false "$SERVICE"
+
+      # Copies the build output over the checked-in files and fails if any of them changed
+      - name: Compare with the checked-in files
+        run: bash scripts/copy-native-build.sh "$PLATFORM"
+
+      - name: Upload the build output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-build-linux-${{ matrix.arch }}
+          path: |
+            lib/
+            ${{ matrix.bindings-dir }}/generated/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  windows:
+    name: Windows x64
+    # Windows containers: the runner's host OS must match the ltsc2022 base images
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # Check out with LF line endings, as on a development machine with core.autocrlf=false, so
+      # the CLI test data reach the image unchanged and the bindings compare byte for byte
+      - name: Keep line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      # The optional JEXTRACT_BASE_URL repository variable replaces the jextract download folder,
+      # as in the Linux job
+      - name: Build the image
+        env:
+          JEXTRACT_BASE_URL: ${{ vars.JEXTRACT_BASE_URL }}
+        run: |
+          $buildArgs = @()
+          if ($env:JEXTRACT_BASE_URL) { $buildArgs += '--build-arg', "JEXTRACT_BASE_URL=$env:JEXTRACT_BASE_URL" }
+          docker compose -f docker-compose-build-windows.yml build @buildArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Runs the image's own export script with the Compose file's mounts.  KEEP_ALIVE=false makes
+      # it exit after copying the binaries to .\lib and the bindings to .\generated-jextract-windows
+      - name: Export the binaries and bindings
+        run: |
+          New-Item -ItemType Directory -Force lib | Out-Null
+          docker compose -f docker-compose-build-windows.yml run --rm -e KEEP_ALIVE=false build-container-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Copies the build output over the checked-in files and fails if any of them changed
+      - name: Compare with the checked-in files
+        shell: bash
+        run: bash scripts/copy-native-build.sh windows-x64
+
+      - name: Upload the build output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-build-windows-x64
+          path: |
+            lib/
+            generated-jextract-windows/generated/
+          if-no-files-found: ignore
+          retention-days: 7

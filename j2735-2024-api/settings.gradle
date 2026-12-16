@@ -1,3 +1,13 @@
+// Resolve the Gradle plugins and their dependencies from Maven Central first.  The Gradle Plugin
+// Portal also serves Maven Central's files, but it sometimes fails to find them, which failed the
+// API image builds.  Plugins published only to the portal, such as org.sonarqube, still come from it
+pluginManagement {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
 rootProject.name = 'j2735-2024-api'
 
 // Use the library from source.  The substitution doesn't depend on the library's groupId, which

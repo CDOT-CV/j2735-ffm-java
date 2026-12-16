@@ -1,0 +1,52 @@
+# Builds the demo API image (Dockerfile-api) with docker-compose-api.yml, starts it, and checks
+# that it runs as a non-root user and converts messages through the native library.
+#
+# Runs on pull requests that change the API, the library it uses or the image, before every
+# Maven Central publish (called by maven-publish.yml), and on demand.
+name: Verify the API image
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+    paths:
+      - 'Dockerfile-api'
+      - 'docker-compose-api.yml'
+      - 'j2735-2024-api/**'
+      - 'j2735-2024-ffm-lib/build.gradle'
+      - 'j2735-2024-ffm-lib/settings.gradle'
+      - 'j2735-2024-ffm-lib/src/main/**'
+      # The native library the image runs
+      - 'j2735-2024-ffm-lib/src/test/resources/j2735ffm/libasnapplication.so'
+      # Test data the smoke test sends
+      - 'j2735-2024-ffm-lib/src/test/resources/j2735ffm/*.hex'
+      - 'scripts/test-api-image.sh'
+      - '.github/workflows/docker-api-image.yml'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  api-image:
+    name: API image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build and start the API
+        run: docker compose -f docker-compose-api.yml up --build -d
+
+      - name: Test the API
+        run: bash scripts/test-api-image.sh
+
+      - name: Show the API log
+        if: failure()
+        run: docker compose -f docker-compose-api.yml logs
+
+      - name: Stop the API
+        if: always()
+        run: docker compose -f docker-compose-api.yml down

@@ -25,9 +25,19 @@
 #
 # Build container for shared library
 #
-FROM debian:trixie-slim AS build-shared
+# The CI checks that this build reproduces the checked-in binaries byte for byte, so the compiler
+# and everything else it installs are pinned: the Debian image by its dated tag and digest, and
+# the packages by a snapshot.debian.org timestamp on the same date (the image's own sources name
+# it).  Update the two together, and commit the rebuilt Linux x64 and arm64 binaries with them (see
+# the README).  Changing them also invalidates Docker's layer cache, so a local rebuild can't reuse
+# an older toolchain.  The snapshot is fetched over plain HTTP, as the slim image has no CA
+# certificates; apt still verifies the archive's signatures, and Check-Valid-Until is off because a
+# snapshot's Release files expire.  apt retries failed downloads, as snapshot.debian.org can be slow
+# or time out.
+FROM debian:trixie-20261123-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS build-shared
 ARG TARGETARCH=amd64
 ARG LIBRARY_SUFFIX=""
+ARG DEBIAN_SNAPSHOT=20261123T000000Z
 USER root
 WORKDIR /build
 
@@ -47,7 +57,15 @@ RUN if [ -z "$LIBRARY_SUFFIX" ]; then \
         export LIBRARY_SUFFIX=""; \
       fi; \
     fi && \
-    apt update && \
+    echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries && \
+    sed -i \
+      -e "s|^URIs: http://deb.debian.org/debian-security\$|URIs: http://snapshot.debian.org/archive/debian-security/$DEBIAN_SNAPSHOT|" \
+      -e "s|^URIs: http://deb.debian.org/debian\$|URIs: http://snapshot.debian.org/archive/debian/$DEBIAN_SNAPSHOT|" \
+      /etc/apt/sources.list.d/debian.sources && \
+    grep -qx "URIs: http://snapshot.debian.org/archive/debian/$DEBIAN_SNAPSHOT" /etc/apt/sources.list.d/debian.sources && \
+    grep -qx "URIs: http://snapshot.debian.org/archive/debian-security/$DEBIAN_SNAPSHOT" /etc/apt/sources.list.d/debian.sources && \
+    ! grep -q "^URIs:.*deb\.debian\.org" /etc/apt/sources.list.d/debian.sources && \
+    apt -o Acquire::Check-Valid-Until=false update && \
     apt install -y clang && \
     apt install -y cmake && \
     cmake . && \
@@ -65,10 +83,16 @@ RUN if [ -z "$LIBRARY_SUFFIX" ]; then \
 #
 # Build container for jextract
 #
-FROM eclipse-temurin:25-jdk-noble AS jextract
+# Pinned by digest, like the Debian image above.  jextract itself is pinned by its file name and
+# checksum below.  If download.java.net removes this early-access build, host the same file elsewhere
+# and pass its folder's URL as JEXTRACT_BASE_URL (see the README); the checksum still applies.
+FROM eclipse-temurin:25-jdk-noble@sha256:e1a6ad3d4280bd8c0e501c240b51c85534caf2322a2ae9156fc64ed263f3892f AS jextract
 ARG TARGETARCH=amd64
 ARG JEXTRACT_ARCH=x64
 ARG LIBRARY_SUFFIX=""
+ARG JEXTRACT_SHA256_X64=d0cc481abc1adb16fb9514e1c5e0bfc08d38c29228bece667fb5054ceaffaa42
+ARG JEXTRACT_SHA256_AARCH64=0e25e6f6efa042f8758eaec65a873887fd2247fcf2e3e22dcfd7e4179fc8b0ae
+ARG JEXTRACT_BASE_URL=https://download.java.net/java/early_access/jextract/25/2
 USER root
 WORKDIR /build
 
@@ -89,10 +113,18 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then \
   elif [ "$TARGETARCH" = "amd64" ]; then \
   export JEXTRACT_ARCH=x64; \
   fi && \
+  if [ "$JEXTRACT_ARCH" = "aarch64" ]; then \
+  JEXTRACT_SHA256=$JEXTRACT_SHA256_AARCH64; \
+  else \
+  JEXTRACT_SHA256=$JEXTRACT_SHA256_X64; \
+  fi && \
+  echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries && \
   apt-get update && \
   apt-get install -y --no-install-recommends wget && \
   mkdir /jextract && \
-  wget -nc -O /jextract/jextract.tar.gz --show-progress https://download.java.net/java/early_access/jextract/25/2/openjdk-25-jextract+2-4_linux-${JEXTRACT_ARCH}_bin.tar.gz && \
+  wget -nc --tries=5 --waitretry=10 --retry-connrefused -O /jextract/jextract.tar.gz --show-progress \
+    "${JEXTRACT_BASE_URL}/openjdk-25-jextract+2-4_linux-${JEXTRACT_ARCH}_bin.tar.gz" && \
+  echo "$JEXTRACT_SHA256  /jextract/jextract.tar.gz" | sha256sum -c - && \
   mkdir java-src && \
   cd /jextract && \
   tar -xzvf jextract.tar.gz && \
@@ -103,6 +135,12 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then \
   --target-package generated.linux \
   --library asnapplication \
   /build/src/convert.h
+
+# Project customization of the generated bindings: MessageFrameCodec supplies the symbol lookup for
+# the caller-selected native library path, so replace jextract's default library lookup.  Fails the
+# build if jextract's output no longer has the expected declaration.
+RUN perl -0777 -pi -e 's/static final SymbolLookup SYMBOL_LOOKUP = SymbolLookup\.libraryLookup\([^;]*;/\/\/ Manual project customization: MessageFrameCodec supplies the lookup for\n    \/\/ the caller-selected native library path before invoking a downcall.\n    public static SymbolLookup SYMBOL_LOOKUP;/ or die "SYMBOL_LOOKUP declaration not found in convert_h.java\n"' \
+  /build/java-src/generated/linux/convert_h.java
 
 
 ## Entrypoint for debugging

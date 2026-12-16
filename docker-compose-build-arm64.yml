@@ -16,8 +16,10 @@ services:
       - type: bind
         source: ./lib
         target: /build-lib/
+      # A separate folder from the x64 build's: both generate the package generated.linux, but the
+      # arm64 bindings differ slightly (wchar_t is unsigned) and aren't checked in
       - type: bind
-        source: ./generated-jextract
+        source: ./generated-jextract-arm64
         target: /generated-jextract/
       - type: bind
         source: ./generated-files

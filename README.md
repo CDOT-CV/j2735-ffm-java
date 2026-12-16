@@ -40,12 +40,12 @@ Add the Java dependency to the `dependencies` section in the normal way, and als
 ```groovy
 dependencies {
     ...
-    implementation 'com.neaeraconsulting:j2735-2024-ffm-lib:3.0.0-beta6'
+    implementation 'com.neaeraconsulting:j2735-2024-ffm-lib:3.0.0-beta7'
     
     nativeLibraryArtifact_windows_x86_64 (
             group: 'com.neaeraconsulting',
             name: 'j2735-2024-ffm-lib',
-            version: '3.0.0-beta6',
+            version: '3.0.0-beta7',
             classifier: 'windows-x86_64',
             ext: 'dll',
             transitive: false
@@ -54,7 +54,7 @@ dependencies {
     nativeLibraryArtifact_linux_x86_64 (
             group: 'com.neaeraconsulting',
             name: 'j2735-2024-ffm-lib',
-            version: '3.0.0-beta6',
+            version: '3.0.0-beta7',
             classifier: 'linux-x86_64',
             ext: 'so',
             transitive: false
@@ -63,7 +63,7 @@ dependencies {
     nativeLibraryArtifact_linux_aarch64 (
             group: 'com.neaeraconsulting',
             name: 'j2735-2024-ffm-lib',
-            version: '3.0.0-beta6',
+            version: '3.0.0-beta7',
             classifier: 'linux-aarch64',
             ext: 'so',
             transitive: false
@@ -460,7 +460,7 @@ The unzipped C files are copied to the `generated-files` folder.  They are not p
 
 The compiled shared library and the `convert-v2x` CLI are copied to the `lib` folder (`libasnapplication.so` and `convert-v2x` for x86_64, `libasnapplication-arm64.so` and `convert-v2x-arm64` for ARM64).
 
-The Java source code for Linux from jextract is copied to the `generated-jextract` folder.
+The Java source code for Linux from jextract is copied to the `generated-jextract` folder by the x64 build, and to the `generated-jextract-arm64` folder by the arm64 build.  Both builds generate the package `generated.linux`, but only the x64 bindings are checked in (see below).  Each build clears its folder's previous bindings first, so the folder only ever holds the current build's classes.
 
 The Windows images can only be built on a Windows machine.
 To rebuild the Windows DLL, switch Docker Desktop to Windows Containers, and run:
@@ -476,21 +476,16 @@ $env:BUILD_TYPE="Debug"
 docker compose -f docker-compose-build-windows.yml up --build -d
 ```
 
-The DLL and `convert-v2x.exe` (plus `.pdb` files for a Debug build) will be copied to the `/lib` folder, and Windows-specific jextract Java code is copied to `/generated-jextract-windows`.  Copy the generated code to:
+The DLL and `convert-v2x.exe` (plus `.pdb` files for a Debug build) will be copied to the `/lib` folder, and Windows-specific jextract Java code is copied to `/generated-jextract-windows`.
 
-* folder: `/j2735-2024-ffm-lib/src/main/java/generated`
-  * linux code in subfolder: `/linux`
-  * windows code in subfolder: `/windows`
+The build containers keep running after copying their output, so stop them with `docker compose -f <compose file> down`.  To have the container exit by itself instead, as the CI does, run it with `KEEP_ALIVE=false`:
 
-Edit both copies of `convert_h.java`.  Replace this generated code:
-
-```java
-    static final SymbolLookup SYMBOL_LOOKUP = SymbolLookup.libraryLookup(System.mapLibraryName("asnapplication"), LIBRARY_ARENA)
-            .or(SymbolLookup.loaderLookup())
-            .or(Linker.nativeLinker().defaultLookup());
+```bash
+docker compose -f docker-compose-build.yml build
+docker compose -f docker-compose-build.yml run --rm -e KEEP_ALIVE=false build-container
 ```
 
-with this:
+The build images replace jextract's default library lookup in the generated `convert_h.java` with:
 
 ```java
     // Manual project customization: MessageFrameCodec supplies the lookup for
@@ -500,32 +495,47 @@ with this:
 
 to facilitate the method this library uses for loading the library, instead of the default lookup code.
 
-After regenerating the native libraries to the `lib` folder, also be sure to copy them to [j2735-2024-ffm-lib/lib](j2735-2024-ffm-lib/lib) and to the [j2735-2024-ffm-lib/src/test/resources/j2735ffm](j2735-2024-ffm-lib/src/test/resources/j2735ffm) folder since they are required for publication and the unit tests in that Java project via:
+After a build, copy its output to the checked-in locations with [scripts/copy-native-build.sh](scripts/copy-native-build.sh), giving the platform that was built: `linux-x64`, `linux-arm64` or `windows-x64`.  For example, after the x64 build:
 
 ```bash
-cd lib
-cp libasnapplication.so ../j2735-2024-ffm-lib/lib/
-cp libasnapplication-arm64.so ../j2735-2024-ffm-lib/lib/
-cp asnapplication.dll ../j2735-2024-ffm-lib/lib/
-cp libasnapplication.so ../j2735-2024-ffm-lib/src/test/resources/j2735ffm/
-cp libasnapplication-arm64.so ../j2735-2024-ffm-lib/src/test/resources/j2735ffm/
-cp asnapplication.dll ../j2735-2024-ffm-lib/src/test/resources/j2735ffm/
+bash scripts/copy-native-build.sh linux-x64
 ```
 
-Also copy the CLI executables to [j2735-2024-ffm-lib/lib](j2735-2024-ffm-lib/lib):
+It copies the library to [j2735-2024-ffm-lib/lib](j2735-2024-ffm-lib/lib), for publication, and to [j2735-2024-ffm-lib/src/test/resources/j2735ffm](j2735-2024-ffm-lib/src/test/resources/j2735ffm), for the unit tests, the `convert-v2x` CLI to [j2735-2024-ffm-lib/lib](j2735-2024-ffm-lib/lib), and the Java bindings to `j2735-2024-ffm-lib/src/main/java/generated/linux` or `/windows`.  The Linux bindings come from the x64 build; the arm64 build's differ slightly (e.g. `wchar_t` is unsigned there), so the script doesn't copy them.  It then lists the checked-in files that changed, if any, to commit.
 
+The first time a Linux CLI is added, make it executable in git:
 ```bash
-cp convert-v2x ../j2735-2024-ffm-lib/lib/
-cp convert-v2x-arm64 ../j2735-2024-ffm-lib/lib/
-cp convert-v2x.exe ../j2735-2024-ffm-lib/lib/
-```
-
-and make the linux tools executable in git:
-```bash
-cd ../j2735-2024-ffm-lib/lib
+cd j2735-2024-ffm-lib/lib
 git update-index --chmod=+x convert-v2x
 git update-index --chmod=+x convert-v2x-arm64
 ```
+
+### CI verification of the checked-in binaries
+
+The binaries and bindings are built locally and checked in; the CI only verifies them.  The builds are reproducible, so building the same sources always gives identical files.  For that, the build images pin their toolchains: [Dockerfile-build](Dockerfile-build) pins the Debian image by its dated tag and digest, the Debian packages (clang, cmake and their dependencies) by a `DEBIAN_SNAPSHOT` timestamp on snapshot.debian.org, and the jextract image and download by digest and checksum.  [Dockerfile-build-windows](Dockerfile-build-windows) pins the versions and checksums of CMake, llvm-mingw, Ninja and jextract.  The [Verify the native build images](.github/workflows/docker-build-images.yml) workflow builds the three build images (Linux x64, Linux arm64 and Windows x64), which also runs the `convert-v2x` CLI tests, and runs `scripts/copy-native-build.sh` to check that the checked-in libraries, CLIs and bindings are identical to the build output.  The [Verify the API image](.github/workflows/docker-api-image.yml) workflow builds and starts the demo API image and runs [scripts/test-api-image.sh](scripts/test-api-image.sh) against it.
+
+Both run on pull requests that change the files they cover, such as the C code, the build images or the checked-in binaries, and before every publish to Maven Central, but not on every push.  If the native check fails, rebuild with the build images, copy the output with `scripts/copy-native-build.sh` and commit it; the failed run uploads its build output as an artifact for comparison.
+
+#### Updating the Linux toolchain
+
+The Linux toolchain only changes when its pins in [Dockerfile-build](Dockerfile-build) do.  To move to newer Debian packages:
+
+1. Pick a newer dated tag of the Debian image, such as `debian:trixie-YYYYMMDD-slim`, and its multi-arch digest (from Docker Hub or `docker buildx imagetools inspect debian:trixie-YYYYMMDD-slim`), and put both in the `FROM` line of the `build-shared` stage.
+2. Set `DEBIAN_SNAPSHOT` to the same date, as `YYYYMMDDT000000Z`.
+3. Rebuild the x64 and arm64 images, and run `scripts/copy-native-build.sh` for `linux-x64` and `linux-arm64`.
+4. Commit the new pins together with any binaries and bindings that changed.
+
+The changed pins also invalidate Docker's layer cache, so a local rebuild uses the new toolchain.
+
+#### If a pinned download disappears
+
+The build images download their tools when they are built, and fail if a download fails or its checksum doesn't match.  The downloads are retried, so a failure that persists means a file has gone:
+
+* **jextract**: the early-access builds on download.java.net may be removed.  Host the same file, under the same name, somewhere else, and pass the URL of its folder as the `JEXTRACT_BASE_URL` build argument, such as `docker compose -f docker-compose-build.yml build --build-arg JEXTRACT_BASE_URL=https://example.com/jextract`.  In the CI, set it as the `JEXTRACT_BASE_URL` repository variable (under **Settings > Secrets and variables > Actions > Variables**), which the Linux and Windows jobs of the native build workflow pass on when it is set.  The checksum still applies, so the bindings stay the same.
+* **The Debian packages**: snapshot.debian.org keeps every snapshot, so a failure there is usually temporary: rerun the job later.
+* **CMake, llvm-mingw or Ninja**: these come from GitHub releases.  If one is removed, move to a newer version and its checksum in [Dockerfile-build-windows](Dockerfile-build-windows), and commit the rebuilt Windows binaries if they change.
+
+A newer jextract build also needs its checksums updated in both Dockerfiles, and the rebuilt bindings committed.
 
 ## Unit Tests
 

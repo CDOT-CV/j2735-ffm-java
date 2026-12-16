@@ -1,11 +1,15 @@
-Regenerated native libraries and executables go here
+Regenerated native libraries and executables go here.
 
-After regenerating the native libraries and copying them to here, also be sure to copy them to the
-[j2735-2024-ffm-lib/src/test/resources/j2735ffm](../src/test/resources/j2735ffm) folder since they are required for the unit
-tests in that Java project via:
+Don't copy them here by hand.  After rebuilding with a build image, run
+[scripts/copy-native-build.sh](../../scripts/copy-native-build.sh) from the repository root with the
+platform that was built:
 
 ```bash
-cp libasnapplication.so ../src/test/resources/j2735ffm/
-cp libasnapplication-arm64.so ../src/test/resources/j2735ffm/
-cp asnapplication.dll ../src/test/resources/j2735ffm/
+bash scripts/copy-native-build.sh linux-x64|linux-arm64|windows-x64
 ```
+
+It copies the library and the `convert-v2x` CLI here, also copies the library to
+[src/test/resources/j2735ffm](../src/test/resources/j2735ffm) for the unit tests, updates the
+generated Java bindings, and lists any checked-in file that changed.  See
+[Rebuilding the libraries and Java bindings](../../README.md#rebuilding-the-libraries-and-java-bindings)
+in the main README.
