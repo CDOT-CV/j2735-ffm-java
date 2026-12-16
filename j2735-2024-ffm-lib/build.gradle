@@ -14,7 +14,7 @@ plugins {
 // workflows set them from the MAVEN_GROUP_ID repository variable (default io.github.<owner>) and
 // the repository being published from.
 group = providers.gradleProperty('publishGroupId').getOrElse('com.neaeraconsulting')
-version = '3.0.0-beta7-SNAPSHOT'
+version = '3.0.0-beta7'
 
 def githubRepository = providers.gradleProperty('publishGithubRepository').getOrElse('neaeraconsulting/j2735-ffm-java')
 def githubRepositoryUrl = "https://github.com/${githubRepository}"
