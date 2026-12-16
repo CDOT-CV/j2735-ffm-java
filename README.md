@@ -40,12 +40,12 @@ Add the Java dependency to the `dependencies` section in the normal way, and als
 ```groovy
 dependencies {
     ...
-    implementation 'com.neaeraconsulting:j2735-2024-ffm-lib:3.0.0-beta7'
+    implementation 'com.neaeraconsulting:j2735-2024-ffm-lib:3.0.0'
     
     nativeLibraryArtifact_windows_x86_64 (
             group: 'com.neaeraconsulting',
             name: 'j2735-2024-ffm-lib',
-            version: '3.0.0-beta7',
+            version: '3.0.0',
             classifier: 'windows-x86_64',
             ext: 'dll',
             transitive: false
@@ -54,7 +54,7 @@ dependencies {
     nativeLibraryArtifact_linux_x86_64 (
             group: 'com.neaeraconsulting',
             name: 'j2735-2024-ffm-lib',
-            version: '3.0.0-beta7',
+            version: '3.0.0',
             classifier: 'linux-x86_64',
             ext: 'so',
             transitive: false
@@ -63,7 +63,7 @@ dependencies {
     nativeLibraryArtifact_linux_aarch64 (
             group: 'com.neaeraconsulting',
             name: 'j2735-2024-ffm-lib',
-            version: '3.0.0-beta7',
+            version: '3.0.0',
             classifier: 'linux-aarch64',
             ext: 'so',
             transitive: false
@@ -683,6 +683,9 @@ or in YAML format at:
 
 http://localhost:4000/api-docs.yaml
 
+## Contributing
+
+Issues and pull requests are welcome in [neaeraconsulting/j2735-ffm-java](https://github.com/neaeraconsulting/j2735-ffm-java): open pull requests into the `develop` branch.  See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
 # Notes
 

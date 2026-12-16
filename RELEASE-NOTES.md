@@ -1,33 +1,41 @@
 # v3.0.0
 
-* Upgrade the Java library, demo API, CI, and container images from JDK 22 to JDK 25.
-* Regenerate the Foreign Function and Memory API bindings with the JDK 25 version of jextract.
-* Java 25 is now the minimum supported build and runtime version.
-* Adds dockerfiles to be able to automatically build the Windows dll, and generate correct jextract wrapper code for Windows.
-* Adds publishing to Maven Central.
-  * Releases are published from GitHub releases and snapshots from GitHub pre-releases, using the `maven-central-release` and `maven-central-snapshot` environments.
-  * Publishing is enabled per repository with the `MAVEN_CENTRAL_PUBLISH` variable, and the groupId is set with the `MAVEN_GROUP_ID` variable, defaulting to `io.github.<owner>`.
-* Adds support for OER (Octet Encoding Rules).
-* Adds support for JER (JSON Encoding Rules).
-* Adds `GeneralCodec` and `Ieee1609Dot2DataCodec` classes.
-* Adds batch convert methods
-* Uses asn1_codec submodule to version with 1609.2, Windows, and JER support.
-* Fix XER/JER decoding of 64-bit INTEGER values (such as IEEE 1609.2 Time64 generationTime) on Windows, where C `long` is 32 bits.
-* Adds native cli tools in:
+* Upgrade the Java library, demo API, CI, and container images from JDK 22 to JDK 25. ([#11](https://github.com/neaeraconsulting/j2735-ffm-java/pull/11))
+* Regenerate the Foreign Function and Memory API bindings with the JDK 25 version of jextract. ([#11](https://github.com/neaeraconsulting/j2735-ffm-java/pull/11))
+* Java 25 is now the minimum supported build and runtime version. ([#11](https://github.com/neaeraconsulting/j2735-ffm-java/pull/11))
+* Adds dockerfiles to be able to automatically build the Windows dll, and generate correct jextract wrapper code for Windows. ([#12](https://github.com/neaeraconsulting/j2735-ffm-java/pull/12))
+* Adds publishing to Maven Central under the groupId `com.neaeraconsulting`, including the native libraries, replacing GitHub Packages. ([#9](https://github.com/neaeraconsulting/j2735-ffm-java/pull/9))
+  * Releases are published from GitHub releases and snapshots from GitHub pre-releases, using the `maven-central-release` and `maven-central-snapshot` environments. ([#24](https://github.com/neaeraconsulting/j2735-ffm-java/pull/24))
+  * Publishing is enabled per repository with the `MAVEN_CENTRAL_PUBLISH` variable, and the groupId is set with the `MAVEN_GROUP_ID` variable, defaulting to `io.github.<owner>`. ([#24](https://github.com/neaeraconsulting/j2735-ffm-java/pull/24))
+* Adds Linux ARM64 (aarch64) support, including the native library, the `convert-v2x-arm64` CLI and CI tests. ([#13](https://github.com/neaeraconsulting/j2735-ffm-java/pull/13))
+* Adds automatic detection of the native library for the current OS and architecture (`LibraryDetector`). ([#13](https://github.com/neaeraconsulting/j2735-ffm-java/pull/13))
+* Adds support for OER (Octet Encoding Rules). ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
+* Adds support for JER (JSON Encoding Rules). ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
+* Adds `GeneralCodec` and `Ieee1609Dot2DataCodec` classes. ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
+* Adds batch convert methods ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
+* Uses asn1_codec submodule to version with 1609.2, Windows, and JER support. ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
+* Fix XER/JER decoding of 64-bit INTEGER values (such as IEEE 1609.2 Time64 generationTime) on Windows, where C `long` is 32 bits. ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
+* Adds native cli tools ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10)):
   * Linux lib/convert-v2x
   * windows lib/convert-v2x.exe
-* Critical bug fix:
+* Critical bug fix ([#19](https://github.com/neaeraconsulting/j2735-ffm-java/pull/19), [#20](https://github.com/neaeraconsulting/j2735-ffm-java/pull/20)):
   * Fix a heap over-read in `convert_bytes` when encoding fails due to casting the error code -1 to `size_t`, which crashed the native code and reported a misleading "truncating output" error through the Java library.
-* Performance/speed improvements:
+* Performance/speed improvements ([#21](https://github.com/neaeraconsulting/j2735-ffm-java/pull/21)):
   * GeneralCodec: use a buffer pool
   * native library: avoid slow pdu lookup for MessageFrame and Ieee1609Dot2Data
   * native library: avoid creating extra output buffer
-* Upgrade the demo API to Spring Boot 4.1, merging in [CDOT-CV/j2735-ffm-java#1](https://github.com/CDOT-CV/j2735-ffm-java/pull/1) (Upgrade to Spring Boot 4).
-* Upgrade Gradle to 9.9.3 and update build dependencies.
-* The API container runs as a non-root user.
-* Patch the API container image for a high-severity glibc vulnerability (CVE-2026-136270).
-* CI builds the Docker build images (Linux x64, Linux arm64, Windows x64) and the API image on pull requests that change them and before publishing, and checks that the checked-in native binaries and jextract bindings are identical to the build output.
-* The Windows DLL and `convert-v2x.exe` builds are reproducible: they no longer embed the link time.
+* Adds OER, JER, any-PDU and batch conversion endpoints to the demo API. ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
+* Upgrade the demo API to Spring Boot 4.1, merging in [CDOT-CV/j2735-ffm-java#1](https://github.com/CDOT-CV/j2735-ffm-java/pull/1) (Upgrade to Spring Boot 4). ([#23](https://github.com/neaeraconsulting/j2735-ffm-java/pull/23), [#26](https://github.com/neaeraconsulting/j2735-ffm-java/pull/26))
+* Upgrade Gradle to 9.9.3 and update build dependencies. ([#26](https://github.com/neaeraconsulting/j2735-ffm-java/pull/26))
+* The API container runs as a non-root user. ([#26](https://github.com/neaeraconsulting/j2735-ffm-java/pull/26))
+* Patch the API container image for a high-severity glibc vulnerability (CVE-2026-136270). ([#26](https://github.com/neaeraconsulting/j2735-ffm-java/pull/26))
+* CI builds the Docker build images (Linux x64, Linux arm64, Windows x64) and the API image on pull requests that change them and before publishing, and checks that the checked-in native binaries and jextract bindings are identical to the build output. ([#28](https://github.com/neaeraconsulting/j2735-ffm-java/pull/28))
+* The Windows DLL and `convert-v2x.exe` builds are reproducible: they no longer embed the link time. ([#28](https://github.com/neaeraconsulting/j2735-ffm-java/pull/28))
+
+Maven Central:
+[com.neaeraconsulting:j2735-2024-ffm-lib:3.0.0](https://central.sonatype.com/artifact/com.neaeraconsulting/j2735-2024-ffm-lib/3.0.0)
+
+**Full Changelog**: https://github.com/neaeraconsulting/j2735-ffm-java/compare/v2.0.2...v3.0.0
 
 # v2.0.2
 
