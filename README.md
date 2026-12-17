@@ -25,6 +25,8 @@ Each organization that maintains a copy of this repository can publish under its
 
 The examples below use `com.neaeraconsulting`; substitute the groupId of the publisher you want.  When built from source, the library uses the groupId `com.neaeraconsulting` regardless of which fork the source comes from.
 
+### Gradle
+
 To use the library from a Gradle project, add a `configurations` section to `build.gradle`:
 
 ```groovy
@@ -132,7 +134,102 @@ jar {
 
 to prevent native access warnings when running the client.
 
-Instructions for consuming from a Maven POM are similar, writeup TBD.
+### Maven
+
+To use the library from a Maven project, add the Java dependency to `pom.xml` in the normal way:
+
+```xml
+<dependency>
+    <groupId>com.neaeraconsulting</groupId>
+    <artifactId>j2735-2024-ffm-lib</artifactId>
+    <version>3.0.0</version>
+</dependency>
+```
+
+Use the `maven-dependency-plugin` to copy the native libraries, renamed, and the runtime dependencies to `target/libs`:
+
+```xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-dependency-plugin</artifactId>
+    <version>3.8.1</version>
+    <executions>
+        <execution>
+            <id>copy-native-libraries</id>
+            <phase>package</phase>
+            <goals>
+                <goal>copy</goal>
+            </goals>
+            <configuration>
+                <outputDirectory>${project.build.directory}/libs</outputDirectory>
+                <artifactItems>
+                    <artifactItem>
+                        <groupId>com.neaeraconsulting</groupId>
+                        <artifactId>j2735-2024-ffm-lib</artifactId>
+                        <version>3.0.0</version>
+                        <classifier>windows-x86_64</classifier>
+                        <type>dll</type>
+                        <destFileName>asnapplication.dll</destFileName>
+                    </artifactItem>
+                    <artifactItem>
+                        <groupId>com.neaeraconsulting</groupId>
+                        <artifactId>j2735-2024-ffm-lib</artifactId>
+                        <version>3.0.0</version>
+                        <classifier>linux-x86_64</classifier>
+                        <type>so</type>
+                        <destFileName>libasnapplication.so</destFileName>
+                    </artifactItem>
+                    <artifactItem>
+                        <groupId>com.neaeraconsulting</groupId>
+                        <artifactId>j2735-2024-ffm-lib</artifactId>
+                        <version>3.0.0</version>
+                        <classifier>linux-aarch64</classifier>
+                        <type>so</type>
+                        <destFileName>libasnapplication-arm64.so</destFileName>
+                    </artifactItem>
+                </artifactItems>
+            </configuration>
+        </execution>
+        <execution>
+            <id>copy-dependencies</id>
+            <phase>package</phase>
+            <goals>
+                <goal>copy-dependencies</goal>
+            </goals>
+            <configuration>
+                <outputDirectory>${project.build.directory}/libs</outputDirectory>
+                <includeScope>runtime</includeScope>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+**Note the "classifier", "type", and "destFileName" elements.**  The native libraries are copied with `artifactItems` rather than declared as dependencies, so they don't end up on the classpath.
+
+Finally, build the client JAR into the same directory, with the classpath and the native access flag in its MANIFEST:
+
+```xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-jar-plugin</artifactId>
+    <version>3.4.2</version>
+    <configuration>
+        <outputDirectory>${project.build.directory}/libs</outputDirectory>
+        <archive>
+            <manifest>
+                <mainClass>org.example.Main</mainClass>
+                <addClasspath>true</addClasspath>
+            </manifest>
+            <manifestEntries>
+                <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+            </manifestEntries>
+        </archive>
+    </configuration>
+</plugin>
+```
+
+After `mvn package`, run the client from `target/libs`, where the library finds the native library for the platform.
 
 ## Usage
 
