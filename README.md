@@ -220,6 +220,7 @@ Finally, build the client JAR into the same directory, with the classpath and th
             <manifest>
                 <mainClass>org.example.Main</mainClass>
                 <addClasspath>true</addClasspath>
+                <useUniqueVersions>false</useUniqueVersions>
             </manifest>
             <manifestEntries>
                 <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
@@ -228,6 +229,8 @@ Finally, build the client JAR into the same directory, with the classpath and th
     </configuration>
 </plugin>
 ```
+
+`useUniqueVersions` is needed when depending on a snapshot version.  It makes the MANIFEST classpath use the `-SNAPSHOT` JAR names that `copy-dependencies` writes, rather than the timestamped snapshot names.
 
 After `mvn package`, run the client from `target/libs`, where the library finds the native library for the platform.
 

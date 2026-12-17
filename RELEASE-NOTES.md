@@ -35,7 +35,7 @@
 Maven Central:
 [com.neaeraconsulting:j2735-2024-ffm-lib:3.0.0](https://central.sonatype.com/artifact/com.neaeraconsulting/j2735-2024-ffm-lib/3.0.0)
 
-**Full Changelog**: https://github.com/neaeraconsulting/j2735-ffm-java/compare/v2.0.2...v3.0.0
+**Full Changelog**: https://github.com/neaeraconsulting/j2735-ffm-java/compare/v2.0.2...neaeraconsulting-3.0.0
 
 # v2.0.2
 

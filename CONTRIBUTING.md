@@ -4,7 +4,7 @@ Thank you for helping improve j2735-ffm-java.  Bug reports, fixes and improvemen
 
 ## Where to contribute
 
-Please open issues and pull requests in the original repository, **[neaeraconsulting/j2735-ffm-java](https://github.com/neaeraconsulting/j2735-ffm-java)**.  The [USDOT](https://github.com/usdot-jpo-ode/j2735-ffm-java) and [CDOT](https://github.com/CDOT-CV/j2735-ffm-java) repositories are forks that take their changes from it, so a change made there first has to be brought back here to reach everyone.
+Please open issues and pull requests in the original repository, **[neaeraconsulting/j2735-ffm-java](https://github.com/neaeraconsulting/j2735-ffm-java)**.  The [USDOT](https://github.com/usdot-jpo-ode/j2735-ffm-java) repository is a fork of it, and the [CDOT](https://github.com/CDOT-CV/j2735-ffm-java) repository is a fork of USDOT's, so changes reach CDOT through USDOT.  A change made in either fork first has to be brought back here to reach everyone.
 
 ## Reporting an issue
 
