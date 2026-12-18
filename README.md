@@ -254,6 +254,8 @@ Each codec has two constructors:
 GeneralCodec codec = new GeneralCodec(262144L, 8192L, 512L);
 ```
 
+All codecs in one class loader share one native library.  The first codec constructed loads it, and later codecs must be given the same file, or their constructor throws `IllegalStateException`.  Paths are compared after resolving them to the real path, so an identical copy of the library at another path is rejected.  To use a different native library at the same time, load the library's classes in a separate class loader.
+
 The `LibraryDetector` class exposes the same lookup (`findLibrary`, `findLibraryFromResource`, `getLibraryFilename`) for callers who want to resolve the path themselves.
 
 ### MessageFrameCodec Methods include:

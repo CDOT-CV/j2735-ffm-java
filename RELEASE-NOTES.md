@@ -24,6 +24,7 @@
   * GeneralCodec: use a buffer pool
   * native library: avoid slow pdu lookup for MessageFrame and Ieee1609Dot2Data
   * native library: avoid creating extra output buffer
+* Codecs in one class loader share one native library.  Constructing a codec with a different library path now throws `IllegalStateException`, instead of silently calling the library loaded first. ([#32](https://github.com/neaeraconsulting/j2735-ffm-java/issues/32))
 * Adds OER, JER, any-PDU and batch conversion endpoints to the demo API. ([#10](https://github.com/neaeraconsulting/j2735-ffm-java/pull/10))
 * Upgrade the demo API to Spring Boot 4.1, merging in [CDOT-CV/j2735-ffm-java#1](https://github.com/CDOT-CV/j2735-ffm-java/pull/1) (Upgrade to Spring Boot 4). ([#23](https://github.com/neaeraconsulting/j2735-ffm-java/pull/23), [#26](https://github.com/neaeraconsulting/j2735-ffm-java/pull/26))
 * Upgrade Gradle to 9.9.3 and update build dependencies. ([#26](https://github.com/neaeraconsulting/j2735-ffm-java/pull/26))

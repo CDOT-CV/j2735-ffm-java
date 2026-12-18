@@ -37,6 +37,8 @@ public class MessageFrameCodec extends GeneralCodec {
      * @param uperBufferSize - Size of the input or output buffer for UPER binary encoding.
      * @param errorBufferSize - Size of the buffer for error messages from the native library.
      * @param libraryPath - Absolute or relative path to the native library, e.g. "/usr/lib/libasnapplication.so"
+     * @throws IllegalStateException if a different native library is already loaded in this
+     *     class loader
      */
     public MessageFrameCodec(long textBufferSize, long uperBufferSize, long errorBufferSize,
             Path libraryPath) {
@@ -50,6 +52,8 @@ public class MessageFrameCodec extends GeneralCodec {
      * @param textBufferSize - Size of the input or output buffer for text encodings (XER, JER)
      * @param uperBufferSize - Size of the input or output buffer for UPER binary encoding.
      * @param errorBufferSize - Size of the buffer for error messages from the native library.
+     * @throws IllegalStateException if a different native library is already loaded in this
+     *     class loader
      */
     public MessageFrameCodec(long textBufferSize, long uperBufferSize, long errorBufferSize) {
         super(textBufferSize, uperBufferSize, errorBufferSize);

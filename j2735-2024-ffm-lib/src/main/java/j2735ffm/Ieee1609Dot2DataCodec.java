@@ -19,6 +19,8 @@ public class Ieee1609Dot2DataCodec extends GeneralCodec {
    * @param oerBufferSize - Size of the input or output buffer for OER binary encoding.
    * @param errorBufferSize - Size of the buffer for error messages from the native library.
    * @param libraryPath - Absolute or relative path to the native library, e.g. "/usr/lib/libasnapplication.so"
+   * @throws IllegalStateException if a different native library is already loaded in this
+   *     class loader
    */
   public Ieee1609Dot2DataCodec(long textBufferSize, long oerBufferSize, long errorBufferSize,
       Path libraryPath) {
@@ -31,6 +33,8 @@ public class Ieee1609Dot2DataCodec extends GeneralCodec {
    * @param textBufferSize - Size of the input or output buffer for text encodings (XER)
    * @param oerBufferSize - Size of the input or output buffer for OER binary encoding.
    * @param errorBufferSize - Size of the buffer for error messages from the native library.
+   * @throws IllegalStateException if a different native library is already loaded in this
+   *     class loader
    */
   public Ieee1609Dot2DataCodec(long textBufferSize, long oerBufferSize, long errorBufferSize) {
     super(textBufferSize, oerBufferSize, errorBufferSize);
